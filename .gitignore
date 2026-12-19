@@ -1,0 +1,14 @@
+# Gradle & Build outputs
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE files
+.androidide/
+.idea/
+*.iml
+local.properties
+
+# OS files
+.DS_Store
+Thumbs.db

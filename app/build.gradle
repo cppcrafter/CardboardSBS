@@ -1,0 +1,113 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.cardboardsbs'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.cardboardsbs'
+        minSdk 26
+        targetSdk 34
+        versionCode 40
+        versionName '3.4.3'
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    androidResources {
+        noCompress 'task', 'tflite', 'c3m'
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+            storeType 'pkcs12'
+        }
+        release {
+            storeFile file(System.getenv('CSBS_KEYSTORE') ?: 'release.keystore')
+            storePassword System.getenv('CSBS_KEYSTORE_PASS') ?: 'CSBS_Release_2026_MR!'
+            keyAlias System.getenv('CSBS_KEY_ALIAS') ?: 'cardboardsbs_release'
+            keyPassword System.getenv('CSBS_KEY_PASS') ?: 'CSBS_Release_2026_MR!'
+            storeType 'pkcs12'
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.register('ensureHandModel') {
+    doLast {
+        def dst = file('src/main/assets/hand_landmarker.task')
+        if (dst.exists() && dst.length() > 1000000L) {
+            println "MediaPipe hand_landmarker.task already present (${dst.length()} bytes)"
+            return
+        }
+        dst.parentFile.mkdirs()
+        def tmp = file('src/main/assets/hand_landmarker.task.tmp')
+        def urlStr = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+        try {
+            println "Downloading MediaPipe hand_landmarker.task into APK assets..."
+            def conn = (HttpURLConnection) new URL(urlStr).openConnection()
+            conn.setConnectTimeout(8000)
+            conn.setReadTimeout(20000)
+            conn.setInstanceFollowRedirects(true)
+            if (conn.responseCode == 200) {
+                conn.inputStream.withCloseable { ins ->
+                    tmp.withOutputStream { outs -> outs << ins }
+                }
+                if (tmp.length() > 1000000L) {
+                    if (dst.exists()) dst.delete()
+                    tmp.renameTo(dst)
+                    println "Bundled hand_landmarker.task (${dst.length()} bytes)"
+                } else {
+                    tmp.delete()
+                }
+            }
+            conn.disconnect()
+        } catch (Exception e) {
+            println "Warning: could not pre-bundle hand_landmarker.task: ${e.message}"
+            if (tmp.exists()) tmp.delete()
+        }
+    }
+}
+
+preBuild.dependsOn(ensureHandModel)
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.0'
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+    implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
+    implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.google.mediapipe:tasks-vision:0.10.29'
+    implementation 'org.luaj:luaj-jse:3.0.1'
+}
